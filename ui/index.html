@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Apply</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6"/></svg><span>Job Apply</span></div>
+    <button data-tab="new" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>New</span><em id="queued"></em></button>
+    <button data-tab="review"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Review</span><em id="count"></em></button>
+    <button data-tab="sent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg><span>Sent</span></button>
+    <button data-tab="settings" class="bottom"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Settings</span></button>
+  </nav>
+  <main>
+    <section id="new">
+      <header><h1>New application</h1><p>Paste LinkedIn links, one per line, or one full job description</p></header>
+      <div class="composer">
+        <textarea id="input" rows="9" placeholder="https://lnkd.in/p/…"></textarea>
+        <div class="composer-bar"><span>Nothing is sent until you approve it</span><button id="generate" class="primary">Add to queue</button></div>
+      </div>
+      <div id="queue"></div>
+    </section>
+    <section id="review" hidden></section>
+    <section id="sent" hidden></section>
+    <section id="settings" hidden>
+      <header><h1>Settings</h1></header>
+      <div class="panel">
+        <h2>Resume</h2>
+        <div class="row"><input id="resume_path" readonly placeholder="PDF or HTML" aria-label="Resume file"><button id="pick">Choose file</button></div>
+        <label class="check"><input id="keep_pdf" type="checkbox">Attach my PDF unchanged, without tailoring</label>
+        <div class="row"><button id="parse">Parse resume</button><button id="preview">Preview resume</button></div>
+        <p class="hint">A PDF is rebuilt in a clean layout so it can be tailored. Preview it once and compare with your original.</p>
+        <div id="profile"></div>
+      </div>
+      <div class="panel">
+        <h2>AI</h2>
+        <div class="grid">
+          <label>Provider
+            <select id="provider">
+              <option value="claude">Claude (terminal subscription)</option>
+              <option value="antigravity">Antigravity</option>
+              <option value="opencode">OpenCode</option>
+              <option value="ollama">Ollama (on this computer)</option>
+              <option value="custom">Custom (OpenAI-compatible)</option>
+            </select>
+          </label>
+          <label>Model<input id="model" placeholder="Default"></label>
+          <label>Base URL<input id="base_url" placeholder="Ollama or custom only"></label>
+          <label>API key<input id="api_key" type="password" placeholder="Custom only"></label>
+        </div>
+        <div class="row"><button id="test_ai">Test AI</button></div>
+      </div>
+      <div class="panel">
+        <h2>Sending</h2>
+        <div class="grid">
+          <label>Gmail address<input id="gmail" type="email"></label>
+          <label>Gmail app password<input id="gmail_password" type="password"></label>
+          <label>WhatsApp country code<input id="country_code" placeholder="91"></label>
+        </div>
+        <div class="row"><button id="app_password" type="button">Get Gmail app password ↗</button><button id="test_gmail">Test Gmail</button></div>
+        <p class="hint">App passwords need 2-Step Verification turned on. Passwords are stored in your system keychain.</p>
+      </div>
+      <div class="savebar"><button id="save" class="primary">Save settings</button></div>
+    </section>
+  </main>
+  <div id="msg" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
