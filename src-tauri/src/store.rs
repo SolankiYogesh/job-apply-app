@@ -1,5 +1,5 @@
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::{fs, path::{Path, PathBuf}};
+use std::{collections::BTreeMap, fs, path::{Path, PathBuf}, sync::Mutex};
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default)]
@@ -51,9 +51,20 @@ pub fn save<T: Serialize>(path: &PathBuf, value: &T) -> Result<(), String> {
 fn entry(name: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new("job-apply", name).map_err(|e| e.to_string())
 }
+/// Read once per launch, so the Keychain asks at most once.
+static READ: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
 pub fn set_secret(name: &str, value: &str) -> Result<(), String> {
-    entry(name)?.set_password(value).map_err(|e| e.to_string())
+    entry(name)?.set_password(value).map_err(|e| e.to_string())?;
+    READ.lock().map_err(|e| e.to_string())?.insert(name.into(), value.into());
+    Ok(())
 }
 pub fn get_secret(name: &str) -> Result<String, String> {
-    entry(name)?.get_password().map_err(|_| format!("No {name} saved. Add it in Settings."))
+    let mut read = READ.lock().map_err(|e| e.to_string())?;
+    if let Some(value) = read.get(name) {
+        return Ok(value.clone());
+    }
+    let value = entry(name)?.get_password().map_err(|_| format!("No {name} saved. Add it in Settings."))?;
+    read.insert(name.into(), value.clone());
+    Ok(value)
 }

@@ -80,20 +80,69 @@ pub fn invented(text: &str, resume: &str, jd: &str) -> Vec<String> {
     bad
 }
 
+/// Dashes used as punctuation read as machine written. Date ranges have no spaced em dash and stay.
+pub fn undash(s: &str) -> String {
+    s.replace(" — ", ", ")
+}
+
+/// A capitalised word taken from the job post, such as a tool name, that the bullet did not have.
+fn adds_name(new: &str, old: &str, jd: &str) -> bool {
+    let words = |s: &str| -> HashSet<String> { s.split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase).collect() };
+    let (had, asked) = (words(old), words(jd));
+    new.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .skip(1)
+        .any(|w| w.starts_with(char::is_uppercase) && !had.contains(&w.to_lowercase()) && asked.contains(&w.to_lowercase()))
+}
+
+/// Takes the model's wording only for a plain bullet, and only if no fact moved.
+fn rewrite(list: &str, new: &serde_json::Value, jd: &str, count: &mut usize) -> String {
+    let numbers = |s: &str| -> Vec<String> {
+        let mut n: Vec<String> = Regex::new(r"\d+").unwrap().find_iter(s).map(|m| m.as_str().to_string()).collect();
+        n.sort();
+        n
+    };
+    let mut out = list.to_string();
+    // Back to front, so earlier positions stay valid.
+    for (i, (a, b)) in matches(ITEM, list).into_iter().enumerate().rev() {
+        let Some(text) = new[i].as_str().map(|t| undash(t.trim())) else { continue };
+        let item = &list[a..b];
+        let open = item.find('>').unwrap_or(0) + 1;
+        let inner = &item[open..item.len() - "</li>".len()];
+        if text.is_empty() || inner.contains('<') {
+            continue;
+        }
+        let old = decode(inner);
+        let (before, after) = (old.chars().count(), text.chars().count());
+        if text == old.trim() || after * 5 > before * 6 || after * 2 < before || numbers(&text) != numbers(&old) || !invented(&text, &old, jd).is_empty() || adds_name(&text, &old, jd) {
+            continue;
+        }
+        let safe = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        out.replace_range(a + open..b - "</li>".len(), &safe);
+        *count += 1;
+    }
+    out
+}
+
 pub fn tailor(html: &str, plan: &serde_json::Value, jd: &str, warnings: &mut Vec<String>) -> String {
     let resume_text = text_of(html);
     let mut out = reorder(html, &matches(SKILL, html), &indexes(&plan["skills_order"]));
     let count = matches(LIST, &out).len();
+    let mut reworded = 0;
     for i in 0..count {
         let (a, b) = matches(LIST, &out)[i];
         let list = out[a..b].to_string();
-        let new = reorder(&list, &matches(ITEM, &list), &indexes(&plan["list_orders"][i]));
+        let worded = rewrite(&list, &plan["rewrites"][i], jd, &mut reworded);
+        let new = reorder(&worded, &matches(ITEM, &worded), &indexes(&plan["list_orders"][i]));
         out.replace_range(a..b, &new);
+    }
+    if reworded > 0 {
+        warnings.push(format!("{reworded} resume bullets were reworded for this job. Read the PDF before sending."));
     }
     if let Some(summary) = plan["summary"].as_str().filter(|s| !s.trim().is_empty()) {
         let bad = invented(summary, &resume_text, jd);
         if bad.is_empty() {
-            let safe = summary.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+            let safe = undash(summary).replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
             out = Regex::new(SUMMARY).unwrap().replace(&out, |c: &regex::Captures| format!("{}{}{}", &c[1], safe, &c[3])).into_owned();
         } else {
             warnings.push(format!("Kept your original summary: the new one mentioned things your resume does not ({}).", bad.join(", ")));
@@ -160,5 +209,16 @@ mod tests {
     fn ignores_bad_order() {
         let plan = serde_json::json!({"list_orders": [[0, 0]]});
         assert_eq!(tailor(R, &plan, "", &mut vec![]), R);
+    }
+
+    #[test]
+    fn rewrites_only_when_facts_hold() {
+        let html = "<ul><li>Cut startup time by 40% with lazy loading</li><li>Wrote tests with Jest for checkout</li><li>Built <b>offline</b> sync</li></ul>";
+        let plan = serde_json::json!({"rewrites": [["Lazy loading cut startup time by 40%", "Wrote Jest and Detox tests for checkout", "Made offline sync"]]});
+        let mut warnings = vec![];
+        let out = tailor(html, &plan, "We need Jest and Detox. TypeScript.", &mut warnings);
+        assert!(out.contains("<li>Lazy loading cut startup time by 40%</li>"));
+        assert!(out.contains("<li>Wrote tests with Jest for checkout</li>"));
+        assert!(out.contains("<b>offline</b>"));
     }
 }

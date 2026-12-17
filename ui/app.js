@@ -168,7 +168,7 @@ async function load() {
   const state = await refresh();
   for (const f of FIELDS) if (state.settings[f]) $(f).value = state.settings[f];
   $('keep_pdf').checked = state.settings.keep_pdf;
-  $('gmail_password').placeholder = state.has_gmail_password ? 'Saved. Type to replace.' : '';
+  $('gmail_password').placeholder = state.has_gmail_password ? 'Saved. Type to replace.' : 'Leave blank to keep a saved one';
   $('api_key').placeholder = state.has_api_key ? 'Saved. Type to replace.' : '';
   renderProfile(state.profile || {});
 }
